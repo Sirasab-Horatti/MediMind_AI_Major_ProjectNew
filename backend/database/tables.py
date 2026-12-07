@@ -2618,7 +2618,7 @@ def run_safe_migrations() -> list[str]:
                 applied.append("users.preferred_language")
             if not _column_exists(conn, "users", "voice_enabled"):
                 conn.execute(
-                    text("ALTER TABLE users ADD COLUMN voice_enabled BOOLEAN NOT NULL DEFAULT 0")
+                    text("ALTER TABLE users ADD COLUMN voice_enabled BOOLEAN NOT NULL DEFAULT FALSE")
                 )
                 applied.append("users.voice_enabled")
             if not _column_exists(conn, "users", "auto_speak"):
