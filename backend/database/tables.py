@@ -281,13 +281,13 @@ class User(Base):
         String(8), nullable=False, default="en", server_default="en"
     )
     voice_enabled: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     auto_speak: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     save_voice_messages: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     speech_rate: Mapped[float] = mapped_column(
         Float, nullable=False, default=1.0, server_default=text("1.0")
@@ -298,7 +298,7 @@ class User(Base):
     # platform ADMIN role alone never grants clinical-review authority.
     clinical_credential: Mapped[str | None] = mapped_column(String(160), nullable=True)
     clinical_reviewer_verified: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     clinical_reviewer_verified_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -683,7 +683,7 @@ class ClinicalParameter(Base):
     default_unit: Mapped[str | None] = mapped_column(String(30), nullable=True)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("1")
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
     # MediMind 9.0 (§11): structured parameter definitions - only for
     # parameters backed by an implemented analyzer/rule/source.
@@ -770,7 +770,7 @@ class SymptomDictionary(Base):
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
     aliases_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # {lang: [aliases]}
     language: Mapped[str] = mapped_column(String(8), nullable=False, default="en", server_default="en")
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("1"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     # MediMind 9.1 - symptom concept metadata (Phase 3). Values are curated
     # reference descriptors; NULL means "not curated" rather than invented.
     common_names_json: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -782,7 +782,7 @@ class SymptomDictionary(Base):
     duration_hint: Mapped[str | None] = mapped_column(String(60), nullable=True)
     frequency_hint: Mapped[str | None] = mapped_column(String(40), nullable=True)
     related_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    red_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("0"))
+    red_flag: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default=text("false"))
 
     __table_args__ = (
         UniqueConstraint("canonical_name", "language", name="uq_symptom_canonical_lang"),
@@ -807,7 +807,7 @@ class SymptomOccurrence(Base):
     duration: Mapped[str | None] = mapped_column(String(120), nullable=True)
     severity: Mapped[str | None] = mapped_column(String(20), nullable=True)
     negated: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     source: Mapped[str] = mapped_column(String(30), nullable=False, default=SOURCE_PATIENT_ENTERED, server_default=SOURCE_PATIENT_ENTERED)
     assessment_id: Mapped[int | None] = mapped_column(
@@ -974,7 +974,7 @@ class KnowledgeDocument(Base):
     published_on: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     url: Mapped[str | None] = mapped_column(String(500), nullable=True)
     content: Mapped[str | None] = mapped_column(Text, nullable=True)
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("1"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -1035,7 +1035,7 @@ class PredictionContext(Base):
         ForeignKey("monitoring_records.id", ondelete="SET NULL"), nullable=True
     )
     use_medical_report: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     context_snapshot_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
@@ -1221,11 +1221,11 @@ class AiOperationLog(Base):
     error_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
     latency_ms: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     fallback_used: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     # Presence of an external provider is public; its identity/key is not.
     primary_configured: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
 
     created_at: Mapped[datetime] = mapped_column(
@@ -1344,7 +1344,7 @@ class HospitalKnowledgeEntry(Base):
     publication_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     license_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     verification_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("1"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -1420,7 +1420,7 @@ class DiseaseCode(Base):
     parent_code: Mapped[str | None] = mapped_column(String(30), nullable=True)
     synonyms_json: Mapped[str | None] = mapped_column(Text, nullable=True)  # JSON list
     language: Mapped[str] = mapped_column(String(8), nullable=False, default="en", server_default="en")
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("1"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
 
     __table_args__ = (
         UniqueConstraint("code_system", "code", name="uq_disease_code"),
@@ -1606,7 +1606,7 @@ class ClinicalRedFlag(Base):
     jurisdiction: Mapped[str] = mapped_column(
         String(20), nullable=False, default=JURISDICTION_INDIA, server_default=JURISDICTION_INDIA
     )
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("1"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -1872,7 +1872,7 @@ class GuidelineConflict(Base):
         String(30), nullable=False, default="OPEN", server_default="OPEN"
     )
     resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
-    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("1"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True, server_default=text("true"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
 
@@ -2110,14 +2110,14 @@ class SupportedCondition(Base):
     )
     # Fever is a symptom requiring cause assessment, not a disease (§1)
     is_symptom_not_disease: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     source_id: Mapped[int | None] = mapped_column(
         ForeignKey("clinical_sources.id", ondelete="SET NULL"), nullable=True
     )
     active: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("1")
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -2150,7 +2150,7 @@ class HealthcareGuidanceItem(Base):
     )
     source_version: Mapped[str | None] = mapped_column(String(60), nullable=True)
     active: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("1")
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
 
@@ -2224,23 +2224,23 @@ class MedicineEntry(Base):
         ForeignKey("clinical_sources.id", ondelete="SET NULL"), nullable=True
     )
     dosage_verified: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     dosage_approved_by: Mapped[int | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
 
     prescription_required: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     is_antibiotic: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=False, server_default=text("0")
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
     # Context fields the reviewer requires before suitability can be assessed
     required_context_json: Mapped[str | None] = mapped_column(Text, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     active: Mapped[bool] = mapped_column(
-        Boolean, nullable=False, default=True, server_default=text("1")
+        Boolean, nullable=False, default=True, server_default=text("true")
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow)
     updated_at: Mapped[datetime] = mapped_column(
