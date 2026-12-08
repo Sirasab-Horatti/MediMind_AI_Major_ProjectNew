@@ -2369,20 +2369,20 @@ Index("ix_knowledge_specialty", Specialty.code)
 
 
 # ------------------------------------------------------------------
-# Safe schema migration (SQLite ADD COLUMN - never destroys data)
+# Safe schema migration (dialect-aware ADD COLUMN - never destroys data)
 # ------------------------------------------------------------------
 
 def _column_exists(conn, table: str, column: str) -> bool:
-    rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
-    return any(row[1] == column for row in rows)
+    """Return whether a column exists, independent of the SQL dialect."""
+    inspector = inspect(conn)
+    if not inspector.has_table(table):
+        return False
+    return any(col["name"] == column for col in inspector.get_columns(table))
 
 
 def _table_exists(conn, table: str) -> bool:
-    row = conn.execute(
-        text("SELECT name FROM sqlite_master WHERE type='table' AND name=:t"),
-        {"t": table},
-    ).fetchone()
-    return row is not None
+    """Return whether a table exists, independent of the SQL dialect."""
+    return inspect(conn).has_table(table)
 
 
 # ----------------------------------------------------------------------
@@ -2565,7 +2565,7 @@ def run_safe_migrations() -> list[str]:
     """
     applied: list[str] = []
     # Resolve the engine at call time (tests may swap connection.engine)
-    with connection.engine.connect() as conn:
+    with connection.engine.begin() as conn:
         if _table_exists(conn, "users") and not _column_exists(conn, "users", "role"):
             conn.execute(
                 text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'PATIENT'")
@@ -2580,12 +2580,12 @@ def run_safe_migrations() -> list[str]:
             if not _column_exists(conn, "users", "clinical_reviewer_verified"):
                 conn.execute(
                     text("ALTER TABLE users ADD COLUMN clinical_reviewer_verified "
-                         "BOOLEAN NOT NULL DEFAULT 0")
+                         "BOOLEAN NOT NULL DEFAULT FALSE")
                 )
                 applied.append("users.clinical_reviewer_verified")
             if not _column_exists(conn, "users", "clinical_reviewer_verified_at"):
                 conn.execute(
-                    text("ALTER TABLE users ADD COLUMN clinical_reviewer_verified_at DATETIME")
+                    text("ALTER TABLE users ADD COLUMN clinical_reviewer_verified_at TIMESTAMP")
                 )
                 applied.append("users.clinical_reviewer_verified_at")
             if not _column_exists(conn, "users", "clinical_reviewer_verified_by"):
@@ -2607,7 +2607,7 @@ def run_safe_migrations() -> list[str]:
                 conn.execute(text("ALTER TABLE predictions ADD COLUMN reviewed_by INTEGER"))
                 applied.append("predictions.reviewed_by")
             if not _column_exists(conn, "predictions", "reviewed_at"):
-                conn.execute(text("ALTER TABLE predictions ADD COLUMN reviewed_at DATETIME"))
+                conn.execute(text("ALTER TABLE predictions ADD COLUMN reviewed_at TIMESTAMP"))
                 applied.append("predictions.reviewed_at")
 
         if _table_exists(conn, "users"):
@@ -2623,12 +2623,12 @@ def run_safe_migrations() -> list[str]:
                 applied.append("users.voice_enabled")
             if not _column_exists(conn, "users", "auto_speak"):
                 conn.execute(
-                    text("ALTER TABLE users ADD COLUMN auto_speak BOOLEAN NOT NULL DEFAULT 0")
+                    text("ALTER TABLE users ADD COLUMN auto_speak BOOLEAN NOT NULL DEFAULT FALSE")
                 )
                 applied.append("users.auto_speak")
             if not _column_exists(conn, "users", "save_voice_messages"):
                 conn.execute(
-                    text("ALTER TABLE users ADD COLUMN save_voice_messages BOOLEAN NOT NULL DEFAULT 0")
+                    text("ALTER TABLE users ADD COLUMN save_voice_messages BOOLEAN NOT NULL DEFAULT FALSE")
                 )
                 applied.append("users.save_voice_messages")
             if not _column_exists(conn, "users", "speech_rate"):
@@ -2657,7 +2657,7 @@ def run_safe_migrations() -> list[str]:
                 conn.execute(text("ALTER TABLE medical_reports ADD COLUMN file_hash VARCHAR(80)"))
                 applied.append("medical_reports.file_hash")
             if not _column_exists(conn, "medical_reports", "deleted_at"):
-                conn.execute(text("ALTER TABLE medical_reports ADD COLUMN deleted_at DATETIME"))
+                conn.execute(text("ALTER TABLE medical_reports ADD COLUMN deleted_at TIMESTAMP"))
                 applied.append("medical_reports.deleted_at")
 
         if _table_exists(conn, "alerts"):
@@ -2682,7 +2682,7 @@ def run_safe_migrations() -> list[str]:
             conn.execute(text("ALTER TABLE model_versions ADD COLUMN dataset_id INTEGER"))
             applied.append("model_versions.dataset_id")
         if _table_exists(conn, "model_versions") and not _column_exists(conn, "model_versions", "training_date"):
-            conn.execute(text("ALTER TABLE model_versions ADD COLUMN training_date DATETIME"))
+            conn.execute(text("ALTER TABLE model_versions ADD COLUMN training_date TIMESTAMP"))
             applied.append("model_versions.training_date")
         if _table_exists(conn, "model_versions") and not _column_exists(conn, "model_versions", "artifact_path"):
             conn.execute(text("ALTER TABLE model_versions ADD COLUMN artifact_path VARCHAR(300)"))
@@ -2709,7 +2709,7 @@ def run_safe_migrations() -> list[str]:
                 ("duration_hint", "VARCHAR(60)"),
                 ("frequency_hint", "VARCHAR(40)"),
                 ("related_json", "TEXT"),
-                ("red_flag", "BOOLEAN NOT NULL DEFAULT 0"),
+                ("red_flag", "BOOLEAN NOT NULL DEFAULT FALSE"),
             ):
                 if not _column_exists(conn, "symptom_dictionary", col):
                     conn.execute(text(
@@ -2735,7 +2735,7 @@ def run_safe_migrations() -> list[str]:
             for col, ddl in (
                 ("profile_status", "VARCHAR(20) NOT NULL DEFAULT 'PENDING_REVIEW'"),
                 ("profile_reviewed_by", "INTEGER"),
-                ("profile_reviewed_at", "DATETIME"),
+                ("profile_reviewed_at", "TIMESTAMP"),
             ):
                 if not _column_exists(conn, "diseases", col):
                     conn.execute(text(f"ALTER TABLE diseases ADD COLUMN {col} {ddl}"))
