@@ -37,6 +37,14 @@ from backend.utils.authentication import require_admin, require_doctor, require_
 router = APIRouter(prefix="/monitoring", tags=["Monitoring"])
 alerts_router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
+
+def _is_sqlite_session(db: Session) -> bool:
+    """Return whether the session is bound to SQLite, defensively."""
+    bind = db.get_bind()
+    dialect = getattr(bind, "dialect", None)
+    return dialect is not None and dialect.name == "sqlite"
+
+
 _monitoring_agent: MonitoringAgent | None = None
 
 
@@ -123,7 +131,10 @@ def _raise_alerts(db: Session, patient_id: int, record: MonitoringRecord, alerts
     hours is not duplicated.
     """
     created: list[Alert] = []
-    cutoff = datetime.now(timezone.utc).replace(tzinfo=None) - timedelta(hours=6)
+    now = datetime.now(timezone.utc)
+    if _is_sqlite_session(db):
+        now = now.replace(tzinfo=None)
+    cutoff = now - timedelta(hours=6)
 
     for spec in alerts:
         duplicate = (
@@ -389,7 +400,10 @@ def acknowledge_alert(
 ):
     alert = _get_own_alert(db, alert_id, user)
     alert.status = "ACKNOWLEDGED"
-    alert.acknowledged_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(timezone.utc)
+    if _is_sqlite_session(db):
+        now = now.replace(tzinfo=None)
+    alert.acknowledged_at = now
     db.commit()
     audit.record_audit(
         db,
@@ -411,7 +425,10 @@ def resolve_alert(
 ):
     alert = _get_own_alert(db, alert_id, user)
     alert.status = "RESOLVED"
-    alert.resolved_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    now = datetime.now(timezone.utc)
+    if _is_sqlite_session(db):
+        now = now.replace(tzinfo=None)
+    alert.resolved_at = now
     db.commit()
     audit.record_audit(
         db,

@@ -72,6 +72,13 @@ router = APIRouter(prefix="/medical-reports", tags=["Medical Reports"])
 doctor_router = APIRouter(prefix="/doctor/medical-reports", tags=["Doctor / Medical Reports"])
 qa_router = APIRouter(prefix="/chat", tags=["AI Assistant / Report Q&A"])
 
+
+def _is_sqlite_session(db: Session) -> bool:
+    """Return whether the session is bound to SQLite, defensively."""
+    bind = db.get_bind()
+    dialect = getattr(bind, "dialect", None)
+    return dialect is not None and dialect.name == "sqlite"
+
 REPORT_TYPE_LABELS = {
     REPORT_TYPE_CARDIAC: "Cardiology",
     REPORT_TYPE_DIABETES: "Diabetes",
@@ -982,7 +989,10 @@ def review_medical_report(
     report.review_status = payload.review_status
     report.review_notes = payload.review_notes
     report.reviewed_by = doctor.id
-    report.reviewed_at = datetime.now(timezone.utc).replace(tzinfo=None)
+    reviewed_at = datetime.now(timezone.utc)
+    if _is_sqlite_session(db):
+        reviewed_at = reviewed_at.replace(tzinfo=None)
+    report.reviewed_at = reviewed_at
     db.commit()
 
     audit.record_audit(

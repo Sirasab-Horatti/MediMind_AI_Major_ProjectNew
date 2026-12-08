@@ -20,6 +20,26 @@ BASE_DIR = Path(__file__).resolve().parent
 PROJECT_ROOT = BASE_DIR.parent
 
 
+def _normalize_postgres_driver(url: str) -> str:
+    """Point a bare PostgreSQL URL at the psycopg 3 driver this project ships.
+
+    Neon (and several other providers) hand out
+    ``postgresql://user:pass@host/db`` or the legacy ``postgres://`` form.
+    SQLAlchemy resolves both to psycopg2, which is NOT installed
+    (requirements.txt installs ``psycopg[binary]``). Because ``create_engine``
+    imports the DBAPI eagerly, a pasted provider URL crashed the whole app
+    while importing the database module: the service never started, and every
+    request - login included - came back as a generic proxy/gateway 5xx.
+
+    An explicit driver (``postgresql+psycopg://``, ``postgresql+psycopg2://``)
+    is never rewritten, and non-PostgreSQL URLs pass through untouched.
+    """
+    for prefix in ("postgres://", "postgresql://"):
+        if url.startswith(prefix):
+            return "postgresql+psycopg://" + url[len(prefix):]
+    return url
+
+
 def _resolve_database_url(url: str) -> str:
     """Anchor a relative SQLite database path to the project root.
 
@@ -29,6 +49,7 @@ def _resolve_database_url(url: str) -> str:
     did not exist there - surfacing as "session invalid" across the app.
     Absolute paths, ``:memory:`` and non-SQLite URLs are returned unchanged.
     """
+    url = _normalize_postgres_driver(url)
     prefix = "sqlite:///"
     if not url.startswith(prefix) or url.startswith("sqlite:////"):
         return url

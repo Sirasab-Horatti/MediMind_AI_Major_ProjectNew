@@ -36,7 +36,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from agents.diagnosis_agent import DiagnosisAgent
 from backend import models  # noqa: F401  (registers Pydantic schemas)
-from backend.config import enforce_settings, settings
+from backend.config import enforce_settings, settings, validate_settings
 from backend.middleware import RequestContextMiddleware
 from backend.utils.logging_config import configure_logging, get_logger
 from backend.database.connection import init_db
@@ -295,7 +295,7 @@ def health_ready(response: Response):
     model_loaded, _ = _model_status()
     database_ok = _database_status()
     storage_ok = _storage_status()
-    config_ok = not enforce_settings() or not _is_production_environment()
+    config_ok = not validate_settings() or not _is_production_environment()
 
     checks = {
         "database": "ok" if database_ok else "unavailable",

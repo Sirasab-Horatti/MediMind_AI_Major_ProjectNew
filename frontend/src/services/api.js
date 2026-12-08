@@ -8,7 +8,8 @@
 
 import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_URL || '/api'
+const baseURL =
+  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || '/api'
 
 const api = axios.create({
   baseURL,
@@ -193,8 +194,14 @@ async function isBackendReachable() {
     })
     reachable = true
   } catch (probeError) {
-    // Any HTTP answer (even 503 / degraded) proves the server is up.
-    reachable = Boolean(probeError.response)
+    // A 4xx still proves the process answered (wrong path, auth, etc.).
+    // A 5xx is NOT proof of life: /health returns 200 whenever the API
+    // process is up (even when a dependency is degraded), so a 5xx here comes
+    // from whatever sits in front of a backend that is not serving - the Vite
+    // dev proxy (500) or Render's edge (502/503/504). Counting those as
+    // "reachable" replaced the truth ("the server is not responding") with a
+    // fake server bug on every login attempt.
+    reachable = Boolean(probeError.response) && probeError.response.status < 500
   }
   lastHealthProbe = { at: Date.now(), reachable }
   return reachable

@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
+    inspect,
     DateTime,
     Float,
     ForeignKey,
@@ -2566,6 +2567,13 @@ def run_safe_migrations() -> list[str]:
     applied: list[str] = []
     # Resolve the engine at call time (tests may swap connection.engine)
     with connection.engine.begin() as conn:
+        # PostgreSQL needs TIMESTAMPTZ for model columns declared with
+        # DateTime(timezone=True). SQLite keeps its existing TIMESTAMP form.
+        timestamp_type = (
+            "TIMESTAMP WITH TIME ZONE"
+            if conn.dialect.name == "postgresql"
+            else "TIMESTAMP"
+        )
         if _table_exists(conn, "users") and not _column_exists(conn, "users", "role"):
             conn.execute(
                 text("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'PATIENT'")
@@ -2585,7 +2593,10 @@ def run_safe_migrations() -> list[str]:
                 applied.append("users.clinical_reviewer_verified")
             if not _column_exists(conn, "users", "clinical_reviewer_verified_at"):
                 conn.execute(
-                    text("ALTER TABLE users ADD COLUMN clinical_reviewer_verified_at TIMESTAMP")
+                    text(
+                        "ALTER TABLE users ADD COLUMN clinical_reviewer_verified_at "
+                        f"{timestamp_type}"
+                    )
                 )
                 applied.append("users.clinical_reviewer_verified_at")
             if not _column_exists(conn, "users", "clinical_reviewer_verified_by"):
@@ -2607,7 +2618,9 @@ def run_safe_migrations() -> list[str]:
                 conn.execute(text("ALTER TABLE predictions ADD COLUMN reviewed_by INTEGER"))
                 applied.append("predictions.reviewed_by")
             if not _column_exists(conn, "predictions", "reviewed_at"):
-                conn.execute(text("ALTER TABLE predictions ADD COLUMN reviewed_at TIMESTAMP"))
+                conn.execute(text(
+                    f"ALTER TABLE predictions ADD COLUMN reviewed_at {timestamp_type}"
+                ))
                 applied.append("predictions.reviewed_at")
 
         if _table_exists(conn, "users"):
@@ -2657,7 +2670,9 @@ def run_safe_migrations() -> list[str]:
                 conn.execute(text("ALTER TABLE medical_reports ADD COLUMN file_hash VARCHAR(80)"))
                 applied.append("medical_reports.file_hash")
             if not _column_exists(conn, "medical_reports", "deleted_at"):
-                conn.execute(text("ALTER TABLE medical_reports ADD COLUMN deleted_at TIMESTAMP"))
+                conn.execute(text(
+                    f"ALTER TABLE medical_reports ADD COLUMN deleted_at {timestamp_type}"
+                ))
                 applied.append("medical_reports.deleted_at")
 
         if _table_exists(conn, "alerts"):
@@ -2682,7 +2697,9 @@ def run_safe_migrations() -> list[str]:
             conn.execute(text("ALTER TABLE model_versions ADD COLUMN dataset_id INTEGER"))
             applied.append("model_versions.dataset_id")
         if _table_exists(conn, "model_versions") and not _column_exists(conn, "model_versions", "training_date"):
-            conn.execute(text("ALTER TABLE model_versions ADD COLUMN training_date TIMESTAMP"))
+            conn.execute(text(
+                f"ALTER TABLE model_versions ADD COLUMN training_date {timestamp_type}"
+            ))
             applied.append("model_versions.training_date")
         if _table_exists(conn, "model_versions") and not _column_exists(conn, "model_versions", "artifact_path"):
             conn.execute(text("ALTER TABLE model_versions ADD COLUMN artifact_path VARCHAR(300)"))
@@ -2735,7 +2752,7 @@ def run_safe_migrations() -> list[str]:
             for col, ddl in (
                 ("profile_status", "VARCHAR(20) NOT NULL DEFAULT 'PENDING_REVIEW'"),
                 ("profile_reviewed_by", "INTEGER"),
-                ("profile_reviewed_at", "TIMESTAMP"),
+                ("profile_reviewed_at", timestamp_type),
             ):
                 if not _column_exists(conn, "diseases", col):
                     conn.execute(text(f"ALTER TABLE diseases ADD COLUMN {col} {ddl}"))

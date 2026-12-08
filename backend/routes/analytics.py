@@ -30,18 +30,37 @@ from backend.utils.authentication import require_admin
 router = APIRouter(prefix="/admin/analytics", tags=["Admin / Analytics"])
 
 
+def _dialect_name(db: Session) -> str | None:
+    """Return the active database dialect, defensively handling a missing bind."""
+    bind = db.get_bind()
+    dialect = getattr(bind, "dialect", None)
+    return dialect.name if dialect is not None else None
+
+
 def _daily_counts(db: Session, model, column, days: int) -> list[dict]:
     """Count rows per day for the trailing ``days`` window (UTC)."""
     now = datetime.now(timezone.utc)
     start = (now - timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
 
-    # SQLite stores naive UTC datetimes; compare against a naive boundary
+    # PostgreSQL keeps timezone-aware UTC values; SQLite stores naive UTC
+    # values, so compare against a boundary matching the active dialect.
+    dialect = _dialect_name(db)
     naive_start = start.replace(tzinfo=None)
+    boundary = naive_start if dialect == "sqlite" else start
+
+    # ``func.date(timestamptz)`` uses the PostgreSQL session time zone, which
+    # may not be UTC. Convert the value to UTC explicitly before taking the
+    # date so the daily series always follows the application's UTC day.
+    day_column = (
+        func.date(func.timezone("UTC", column))
+        if dialect == "postgresql"
+        else func.date(column)
+    )
 
     rows = (
-        db.query(func.date(column), func.count(model.id))
-        .filter(column >= naive_start)
-        .group_by(func.date(column))
+        db.query(day_column, func.count(model.id))
+        .filter(column >= boundary)
+        .group_by(day_column)
         .all()
     )
     counts = {str(r[0]): int(r[1]) for r in rows}
